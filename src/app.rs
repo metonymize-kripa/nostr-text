@@ -3,6 +3,7 @@ use crate::nostr_client::{ChatMessage, NostrClient};
 use anyhow::Result;
 use nostr_sdk::prelude::*;
 use std::collections::HashMap;
+use tokio::sync::mpsc;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Mode {
@@ -23,13 +24,16 @@ pub struct App {
     pub contact_index: usize,
     pub scroll: usize,
     pub status: String,
+    pub status_rx: mpsc::Receiver<String>,
 }
 
 impl App {
     pub async fn new() -> Result<Self> {
         let config = Config::load_or_create()?;
         let keys = config.get_keys()?;
-        let client = NostrClient::new(keys, config.relays.clone()).await?;
+        
+        let (status_tx, status_rx) = mpsc::channel(10);
+        let client = NostrClient::new(keys, config.relays.clone(), status_tx).await?;
         
         // Build contacts list
         let mut contacts_list = Vec::new();
@@ -56,7 +60,14 @@ impl App {
             contact_index: 0,
             scroll: 0,
             status,
+            status_rx,
         })
+    }
+
+    pub async fn check_status_update(&mut self) {
+        if let Ok(status) = self.status_rx.try_recv() {
+            self.status = status;
+        }
     }
 
     pub async fn recv_message(&mut self) -> Option<ChatMessage> {

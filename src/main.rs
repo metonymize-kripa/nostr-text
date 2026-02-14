@@ -147,7 +147,9 @@ async fn run_app<B: ratatui::backend::Backend>(
                 }
             }
             // Timeout to keep UI responsive
-            _ = tokio::time::sleep(Duration::from_millis(100)) => {}
+            _ = tokio::time::sleep(Duration::from_millis(100)) => {
+                app.check_status_update().await;
+            }
         }
     }
 }
