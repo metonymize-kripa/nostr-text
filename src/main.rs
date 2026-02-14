@@ -12,11 +12,46 @@ use crossterm::{
 };
 use futures::StreamExt;
 use ratatui::{backend::CrosstermBackend, Terminal};
+use std::env;
 use std::io;
 use std::time::Duration;
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    // Parse --profile argument
+    let args: Vec<String> = env::args().collect();
+    let mut profile: Option<String> = None;
+    
+    let mut i = 1;
+    while i < args.len() {
+        if args[i] == "--profile" || args[i] == "-p" {
+            if i + 1 < args.len() {
+                profile = Some(args[i + 1].clone());
+                i += 2;
+                continue;
+            }
+        } else if args[i].starts_with("--profile=") {
+            profile = Some(args[i].strip_prefix("--profile=").unwrap().to_string());
+        } else if args[i] == "--help" || args[i] == "-h" {
+            println!("Nostr Chat TUI");
+            println!();
+            println!("Usage: nostr-chat [OPTIONS]");
+            println!();
+            println!("Options:");
+            println!("  -p, --profile <NAME>  Use a named profile (separate identity)");
+            println!("  -h, --help            Show this help");
+            println!();
+            println!("Examples:");
+            println!("  nostr-chat                  # Default profile");
+            println!("  nostr-chat --profile alice  # Use 'alice' profile");
+            println!("  nostr-chat -p bob           # Use 'bob' profile");
+            return Ok(());
+        }
+        i += 1;
+    }
+    
+    config::set_profile(profile);
+    
     // Setup terminal
     enable_raw_mode()?;
     let mut stdout = io::stdout();

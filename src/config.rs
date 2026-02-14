@@ -4,6 +4,17 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
+use std::sync::OnceLock;
+
+static PROFILE: OnceLock<Option<String>> = OnceLock::new();
+
+pub fn set_profile(profile: Option<String>) {
+    PROFILE.set(profile).ok();
+}
+
+fn get_profile() -> Option<&'static String> {
+    PROFILE.get().and_then(|p| p.as_ref())
+}
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Config {
@@ -17,9 +28,14 @@ pub struct Config {
 
 impl Config {
     pub fn config_path() -> PathBuf {
-        let config_dir = dirs::config_dir()
-            .unwrap_or_else(|| PathBuf::from("."))
-            .join("nostr-chat");
+        let base_dir = dirs::config_dir()
+            .unwrap_or_else(|| PathBuf::from("."));
+        
+        let config_dir = match get_profile() {
+            Some(profile) => base_dir.join(format!("nostr-chat-{}", profile)),
+            None => base_dir.join("nostr-chat"),
+        };
+        
         fs::create_dir_all(&config_dir).ok();
         config_dir.join("config.json")
     }
