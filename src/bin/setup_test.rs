@@ -24,7 +24,6 @@ fn main() {
     let relays = vec![
         "wss://relay.damus.io".to_string(),
         "wss://nos.lol".to_string(),
-        "wss://relay.nostr.band".to_string(),
     ];
 
     // Alice's config - has Bob as contact

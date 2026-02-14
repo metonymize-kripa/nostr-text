@@ -58,7 +58,6 @@ impl Config {
                 relays: vec![
                     "wss://relay.damus.io".to_string(),
                     "wss://nos.lol".to_string(),
-                    "wss://relay.nostr.band".to_string(),
                 ],
             };
             

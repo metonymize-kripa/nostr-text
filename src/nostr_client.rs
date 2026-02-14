@@ -21,31 +21,30 @@ impl NostrClient {
     pub async fn new(keys: Keys, relays: Vec<String>, status_tx: mpsc::Sender<String>) -> Result<Self> {
         let client = Client::new(keys.clone());
         
-        let _ = status_tx.send("Adding relays...".to_string()).await;
-        
         // Add relays
         for relay in &relays {
             client.add_relay(relay).await?;
         }
         
-        let _ = status_tx.send("Connecting to relays...".to_string()).await;
-        
-        // Connect and wait for at least one connection
+        // Connect in background (non-blocking)
         client.connect().await;
         
-        // Wait a moment for connections to establish
-        tokio::time::sleep(Duration::from_secs(2)).await;
-        
-        // Check connection status
-        let relays_status = client.relays().await;
-        let mut connected_count = 0;
-        for (_, relay) in &relays_status {
-            if relay.status().await == RelayStatus::Connected {
-                connected_count += 1;
+        // Spawn background task to monitor connection status
+        let client_for_status = client.clone();
+        let status_tx_clone = status_tx.clone();
+        tokio::spawn(async move {
+            loop {
+                let relays_status = client_for_status.relays().await;
+                let mut connected = 0;
+                for (_, relay) in &relays_status {
+                    if relay.status().await == RelayStatus::Connected {
+                        connected += 1;
+                    }
+                }
+                let _ = status_tx_clone.send(format!("Relays: {}/{}", connected, relays_status.len())).await;
+                tokio::time::sleep(Duration::from_secs(5)).await;
             }
-        }
-        
-        let _ = status_tx.send(format!("Connected to {}/{} relays", connected_count, relays_status.len())).await;
+        });
         
         // Create message channel
         let (message_tx, message_rx) = mpsc::channel(100);
